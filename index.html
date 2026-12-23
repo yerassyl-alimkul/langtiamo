@@ -740,7 +740,7 @@ nav.tabs>.cmdbtn{flex:none;flex-direction:row}
 .item{border-radius:var(--ri)}.list>.item{border-radius:0}.list>.item:focus-visible,.subitem:focus-visible{border-radius:var(--ri);outline-offset:0;box-shadow:none}
 .sublist{padding:2px 0 10px 34px;border-bottom:1px solid var(--line)}.list>.item:has(+.sublist){border-bottom:0;padding-bottom:6px}
 .subitem{display:flex;width:100%;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 4px;border-radius:14px;text-align:left;font-size:15px}
-.subitem .chk{width:20px;height:20px;border-width:1.5px;border-color:var(--dashed)}.subitem .chk.done{border-color:var(--ink)}.subitem .chk svg{width:12px;height:12px}
+.subitem:has(.go){padding-right:0;font-weight:600}.subitem .chk{width:20px;height:20px;border-width:1.5px;border-color:var(--dashed)}.subitem .chk.done{border-color:var(--ink)}.subitem .chk svg{width:12px;height:12px}
 @media (hover:hover) and (pointer:fine){.subitem:hover{background:color-mix(in srgb,var(--accent-text) 9%,transparent)}}
 .chev{color:var(--muted);flex:none;display:grid;place-items:center;width:24px}
 
@@ -4152,10 +4152,13 @@ function vModule(m){
   <div class="muted small">${m.lvl} · Модуль ${modNum(m)} из ${lvlMods(m.lvl).length}${m.ne?" · "+esc(m.ne):""}</div><h1>${m.em} ${m.t}</h1>
   <div class="card mt small" style="background:var(--sea-soft);border-color:transparent"><b>Цель:</b> ${m.goal}</div>
   <div class="card list mt">${parts.map((p,j)=>{const d=partDone(m,p[0]);let sub=p[3];
+    // кнопка стоит на том, что откроется: у грамматики из нескольких уроков — на самом уроке
+    const multi=p[0]==="grammar"&&m.grammar.length>1,nextG=m.grammar.find(g=>!state.lessons[g]),started=g=>!!(state.resume&&state.resume.id===g&&state.resume.si>0&&!state.lessons[g]);
+    const begun=p[0]==="words"?modWordIds(m).some(id=>state.cards[id]&&state.cards[id].reps>0):p[0]==="grammar"&&started(nextG);
     if(p[0]==="words"){const ids=modWordIds(m),l=ids.filter(id=>state.cards[id]&&state.cards[id].reps>0).length;sub=`${l} из ${ids.length} слов выучено`}
     if(p[0]==="grammar"){const dn=m.grammar.filter(g=>state.lessons[g]).length;sub=m.grammar.length>1?`${dn} из ${m.grammar.length} уроков пройдено`:LMAP[m.grammar[0]].t}
     if(["read","listen","write","test"].includes(p[0])&&s[p[0]])sub+=` · результат ${s[p[0]]}%`;
-    return `<button class="item" style="width:100%;text-align:left" data-part="${p[0]}"><div class="chk ${d?"done":j===next?"next":""}">${d?ICON.check:j+1}</div><div class="grow"><b>${p[1]} ${p[2]}</b><div class="muted small">${sub}</div></div>${j===next?`<span class="go">Начать</span>`:`<span class="chev">${ICON.chev}</span>`}</button>`+(p[0]==="grammar"&&m.grammar.length>1?`<div class="sublist">${m.grammar.map(g=>{const r=state.lessons[g];return `<button class="subitem" data-lesson="${g}"><span class="chk ${r?"done":""}">${r?ICON.check:""}</span><span class="grow">${LMAP[g].t}</span><span class="muted small">${r?r+"%":LMAP[g].steps.length+" "+plural(LMAP[g].steps.length,"шаг","шага","шагов")}</span></button>`}).join("")}</div>`:"");
+    return `<button class="item" style="width:100%;text-align:left" data-part="${p[0]}"><div class="chk ${d?"done":j===next?"next":""}">${d?ICON.check:j+1}</div><div class="grow"><b>${p[1]} ${p[2]}</b><div class="muted small">${sub}</div></div>${multi?"":j===next?`<span class="go">${begun?"Продолжить":"Начать"}</span>`:`<span class="chev">${ICON.chev}</span>`}</button>`+(multi?`<div class="sublist">${m.grammar.map(g=>{const r=state.lessons[g];return `<button class="subitem" data-lesson="${g}"><span class="chk ${r?"done":""}">${r?ICON.check:""}</span><span class="grow">${LMAP[g].t}</span>${j===next&&g===nextG?`<span class="go">${started(g)?"Продолжить":"Начать"}</span>`:`<span class="muted small">${r?r+"%":LMAP[g].steps.length+" "+plural(LMAP[g].steps.length,"шаг","шага","шагов")}</span>`}</button>`}).join("")}</div>`:"");
     }).join("")}</div>
   ${modPassed(m.id)&&COURSE[i+1]?`<button class="btn block mt" data-mod="${COURSE[i+1].id}">Следующий модуль: ${COURSE[i+1].t} →</button>`:""}`;
 }
