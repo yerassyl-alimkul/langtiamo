@@ -737,6 +737,11 @@ nav.tabs>.cmdbtn{flex:none;flex-direction:row}
 @media (min-width:720px){.learnrow .iconbtn{display:none}}
 /* список частей модуля: одна главная кнопка */
 .go{border-radius:999px;padding:9px 16px;background:var(--terra);color:#fff;font-weight:600;font-size:14px;flex:none}
+.item{border-radius:var(--ri)}.list>.item{border-radius:0}.list>.item:focus-visible,.subitem:focus-visible{border-radius:var(--ri);outline-offset:0;box-shadow:none}
+.sublist{padding:2px 0 10px 34px;border-bottom:1px solid var(--line)}.list>.item:has(+.sublist){border-bottom:0;padding-bottom:6px}
+.subitem{display:flex;width:100%;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 4px;border-radius:14px;text-align:left;font-size:15px}
+.subitem .chk{width:20px;height:20px;border-width:1.5px;border-color:var(--dashed)}.subitem .chk.done{border-color:var(--ink)}.subitem .chk svg{width:12px;height:12px}
+@media (hover:hover) and (pointer:fine){.subitem:hover{background:color-mix(in srgb,var(--accent-text) 9%,transparent)}}
 .chev{color:var(--muted);flex:none;display:grid;place-items:center;width:24px}
 
 @media (max-width:374px){.hero{gap:12px}.hero h1{font-size:19px}header.top .logo b{display:none}.mrow>div:first-child{display:none}.wrap{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}}
@@ -4148,11 +4153,10 @@ function vModule(m){
   <div class="card mt small" style="background:var(--sea-soft);border-color:transparent"><b>Цель:</b> ${m.goal}</div>
   <div class="card list mt">${parts.map((p,j)=>{const d=partDone(m,p[0]);let sub=p[3];
     if(p[0]==="words"){const ids=modWordIds(m),l=ids.filter(id=>state.cards[id]&&state.cards[id].reps>0).length;sub=`${l} из ${ids.length} слов выучено`}
-    if(p[0]==="grammar")sub=m.grammar.map(g=>LMAP[g].t).join(", ");
+    if(p[0]==="grammar"){const dn=m.grammar.filter(g=>state.lessons[g]).length;sub=m.grammar.length>1?`${dn} из ${m.grammar.length} уроков пройдено`:LMAP[m.grammar[0]].t}
     if(["read","listen","write","test"].includes(p[0])&&s[p[0]])sub+=` · результат ${s[p[0]]}%`;
-    return `<button class="item" style="width:100%;text-align:left" data-part="${p[0]}"><div class="chk ${d?"done":j===next?"next":""}">${d?ICON.check:j+1}</div><div class="grow"><b>${p[1]} ${p[2]}</b><div class="muted small">${sub}</div></div>${j===next?`<span class="go">Начать</span>`:`<span class="chev">${ICON.chev}</span>`}</button>`;
+    return `<button class="item" style="width:100%;text-align:left" data-part="${p[0]}"><div class="chk ${d?"done":j===next?"next":""}">${d?ICON.check:j+1}</div><div class="grow"><b>${p[1]} ${p[2]}</b><div class="muted small">${sub}</div></div>${j===next?`<span class="go">Начать</span>`:`<span class="chev">${ICON.chev}</span>`}</button>`+(p[0]==="grammar"&&m.grammar.length>1?`<div class="sublist">${m.grammar.map(g=>{const r=state.lessons[g];return `<button class="subitem" data-lesson="${g}"><span class="chk ${r?"done":""}">${r?ICON.check:""}</span><span class="grow">${LMAP[g].t}</span><span class="muted small">${r?r+"%":LMAP[g].steps.length+" "+plural(LMAP[g].steps.length,"шаг","шага","шагов")}</span></button>`}).join("")}</div>`:"");
     }).join("")}</div>
-  ${m.grammar.length?`<div id="gramList" class="card list mt" style="display:${gramOpen?"block":"none"}"><div class="muted small">Уроки грамматики модуля</div>${m.grammar.map(g=>{const r=state.lessons[g];return `<button class="item" style="width:100%;text-align:left" data-lesson="${g}"><div class="chk ${r?"done":""}">${r?ICON.check:""}</div><div class="grow"><b>${LMAP[g].t}</b><div class="muted small">${r?"пройден, "+r+"%":LMAP[g].steps.length+" "+plural(LMAP[g].steps.length,"шаг","шага","шагов")}</div></div></button>`}).join("")}</div>`:""}
   ${modPassed(m.id)&&COURSE[i+1]?`<button class="btn block mt" data-mod="${COURSE[i+1].id}">Следующий модуль: ${COURSE[i+1].t} →</button>`:""}`;
 }
 /* ---- общий блок вопросов с выбором ответа ---- */
@@ -4682,7 +4686,8 @@ function odometer(){document.querySelectorAll("#app [data-odo]").forEach(el=>{
   void el.offsetWidth;el.querySelectorAll("i").forEach(i=>i.style.transform=`translateY(-${i.dataset.to*10}%)`);
   setTimeout(()=>{if(el.isConnected)el.textContent=v},700);
 })}
-let ringWas=null;
+let ringWas=null,byKey=false;
+document.addEventListener("keydown",()=>{byKey=true},true);document.addEventListener("pointerdown",()=>{byKey=false},true);
 function focusKey(){const a=document.activeElement;if(!a||!a.closest||!a.closest("#app"))return null;if(a.id)return "#"+CSS.escape(a.id);for(const x of a.attributes)if(x.name.startsWith("data-"))return `[${x.name}="${CSS.escape(x.value)}"]`;return null}
 function afterRender(app,fk){
   const key=screenKey(),fresh=key!==scrKey;scrKey=key;
@@ -4691,7 +4696,7 @@ function afterRender(app,fk){
   ex.forEach(e=>{const c=e.closest(".card")||app,t=c.textContent.slice(0,120);now.add(t);if(!explOld.has(t)&&!fresh)c.classList.add("fresh")});explOld=now;
   const rg=app.querySelector("[data-ring]");if(rg){const to=rg.getAttribute("stroke-dashoffset");if(ringWas===null)ringWas=rg.dataset.ring;if(ringWas!==to){rg.setAttribute("stroke-dashoffset",ringWas);rg.getBoundingClientRect();rg.setAttribute("stroke-dashoffset",to);ringWas=to}}
   odometer();typo(app);document.title=pageTitle();
-  if(fk&&!fresh&&document.activeElement===document.body){const n=app.querySelector(fk);if(n&&!n.disabled)try{n.focus({preventScroll:true})}catch(e){}}
+  if(fk&&byKey&&!fresh&&document.activeElement===document.body){const n=app.querySelector(fk);if(n&&!n.disabled)try{n.focus({preventScroll:true})}catch(e){}}
 }
 function render(){
   const app=$("#app"),fk=focusKey();hideGloss();
@@ -4724,7 +4729,7 @@ document.addEventListener("click",e=>{
   if(d.mod){stopSeq();if(view!=="course")go("course");cmod=d.mod;cact=null;act=null;les=null;gramOpen=false;render();window.scrollTo(0,0);return}
   if(d.part){const m=COURSE.find(x=>x.id===cmod);stopSeq();
     if(d.part==="words"){const ids=modWordIds(m);view="words";startSession(ids);sess.ret=m.id;wordsMode="session";render();return}
-    if(d.part==="grammar"){if(m.grammar.length===1){openLesson(m.grammar[0]);return}gramOpen=!gramOpen;render();return}
+    if(d.part==="grammar"){openLesson(m.grammar.find(g=>!state.lessons[g])||m.grammar[0]);window.scrollTo(0,0);return}
     cact=d.part;act=null;render();window.scrollTo(0,0);return}
   if(d.mc){const [k,qi,oi]=d.mc.split(":");if(act&&act.ans&&act.ans[qi]===undefined){const m=COURSE.find(x=>x.id===cmod),qs=(k==="read"?m.read:m.listen).q;act.ans[qi]=+oi;const ok=+oi===qs[qi][2];if(ok){bump("correct");addXP(2);tgHaptic("success")}else tgHaptic("error");
     if(mcDoneAll(qs,act.ans)){modState(m.id)[k]=Math.max(modState(m.id)[k]||0,mcScore(qs,act.ans));save()}render()}return}
